@@ -230,7 +230,7 @@ const SOURCES = {
   metro:{label:'Metro Council districts (City-Parish GIS)', file:'metro.geojson', live:brlaUrl('Council_District')},
   city:{label:'City limits: Baton Rouge, Baker, Central, Zachary, St. George (City-Parish GIS)', file:'city.geojson', live:brlaUrl('City_Limit')},
   zips:{label:'ZIP code areas (Census Bureau, 2020)', file:'zips.geojson', live:zctaUrl()},
-  legislators:{label:'Legislators (repo list from legis.la.gov; Open States as backup)', file:'legislators.csv', live:'https://data.openstates.org/people/current/la.csv', csv:true}
+  legislators:{label:'Extra names, optional (data/legislators.csv; fills gaps such as Metro Council members)', file:'legislators.csv', live:null, csv:true, optional:true}
 };
 
 /* ===== State ===== */
@@ -249,6 +249,229 @@ const AREAS = {
   city:   {title:'City',                  label:'City',          short:'City', chamber:'city',  color:'#C8742A', cls:'c', prefix:'',  numeric:false}
 };
 const AREA_KEYS = Object.keys(AREAS);
+/* Built-in legislator list (December 2026). Edit here when a seat changes.
+   House: Capital Region delegation (house.louisiana.gov). Senate: districts 1-32 as provided by BRYC; EBR seats checked against senate.la.gov. */
+const LEGISLATORS = {
+  "lower": {
+   "18": {
+    "name": "Jeremy LaCombe",
+    "link": "https://house.louisiana.gov/H_Reps/members?ID=18"
+   },
+   "29": {
+    "name": "Edmond Jordan",
+    "link": "https://house.louisiana.gov/H_Reps/members?ID=29"
+   },
+   "58": {
+    "name": "Ken Brass",
+    "link": "https://house.louisiana.gov/H_Reps/members?ID=58"
+   },
+   "59": {
+    "name": "Tony Bacala",
+    "link": "https://house.louisiana.gov/H_Reps/members?ID=59"
+   },
+   "60": {
+    "name": "Chasity Martinez",
+    "link": "https://house.louisiana.gov/H_Reps/members?ID=60"
+   },
+   "61": {
+    "name": "C. Denise Marcelle",
+    "link": "https://house.louisiana.gov/H_Reps/members?ID=61"
+   },
+   "62": {
+    "name": "Roy Daryl Adams",
+    "link": "https://house.louisiana.gov/H_Reps/members?ID=62"
+   },
+   "63": {
+    "name": "Barbara Carpenter",
+    "link": "https://house.louisiana.gov/H_Reps/members?ID=63"
+   },
+   "64": {
+    "name": "Kellee Hennessy Dickerson",
+    "link": "https://house.louisiana.gov/H_Reps/members?ID=64"
+   },
+   "65": {
+    "name": "Lauren Ventrella",
+    "link": "https://house.louisiana.gov/H_Reps/members?ID=65"
+   },
+   "66": {
+    "name": "Emily Chenevert",
+    "link": "https://house.louisiana.gov/H_Reps/members?ID=66"
+   },
+   "67": {
+    "name": "Terry Landry Jr.",
+    "link": "https://house.louisiana.gov/H_Reps/members?ID=67"
+   },
+   "68": {
+    "name": "Dixon Wallace McMakin",
+    "link": "https://house.louisiana.gov/H_Reps/members?ID=68"
+   },
+   "69": {
+    "name": "Paul Sawyer",
+    "link": "https://house.louisiana.gov/H_Reps/members?ID=69"
+   },
+   "70": {
+    "name": "Barbara Reich Freiberg",
+    "link": "https://house.louisiana.gov/H_Reps/members?ID=70"
+   },
+   "71": {
+    "name": "Roger William Wilder III",
+    "link": "https://house.louisiana.gov/H_Reps/members?ID=71"
+   },
+   "72": {
+    "name": "Robby Carter",
+    "link": "https://house.louisiana.gov/H_Reps/members?ID=72"
+   },
+   "81": {
+    "name": "Jeffrey Wiley",
+    "link": "https://house.louisiana.gov/H_Reps/members?ID=81"
+   },
+   "88": {
+    "name": "Kathy Edmonston",
+    "link": "https://house.louisiana.gov/H_Reps/members?ID=88"
+   },
+   "95": {
+    "name": "Shane Mack",
+    "link": "https://house.louisiana.gov/H_Reps/members?ID=95"
+   },
+   "101": {
+    "name": "Vanessa Caston LaFleur",
+    "link": "https://house.louisiana.gov/H_Reps/members?ID=101"
+   }
+  },
+  "upper": {
+   "1": {
+    "name": "Robert \"Bob\" Owen",
+    "link": "https://senate.la.gov/smembers?ID=1"
+   },
+   "2": {
+    "name": "Edward J. \"Ed\" Price",
+    "link": "https://senate.la.gov/smembers?ID=2"
+   },
+   "3": {
+    "name": "Sidney Barthelemy II",
+    "link": "https://senate.la.gov/smembers?ID=3"
+   },
+   "4": {
+    "name": "Jimmy Harris",
+    "link": "https://senate.la.gov/smembers?ID=4"
+   },
+   "5": {
+    "name": "Royce Duplessis",
+    "link": "https://senate.la.gov/smembers?ID=5"
+   },
+   "6": {
+    "name": "Rick Edmonds",
+    "link": "https://senate.la.gov/smembers?ID=6"
+   },
+   "7": {
+    "name": "Gary Carter Jr.",
+    "link": "https://senate.la.gov/smembers?ID=7"
+   },
+   "8": {
+    "name": "Patrick Connick",
+    "link": "https://senate.la.gov/smembers?ID=8"
+   },
+   "9": {
+    "name": "Cameron Henry",
+    "link": "https://senate.la.gov/smembers?ID=9"
+   },
+   "10": {
+    "name": "Kirk Talbot",
+    "link": "https://senate.la.gov/smembers?ID=10"
+   },
+   "11": {
+    "name": "Patrick McMath",
+    "link": "https://senate.la.gov/smembers?ID=11"
+   },
+   "12": {
+    "name": "Beth Mizell",
+    "link": "https://senate.la.gov/smembers?ID=12"
+   },
+   "13": {
+    "name": "Valarie Hodges",
+    "link": "https://senate.la.gov/smembers?ID=13"
+   },
+   "14": {
+    "name": "Vacant (special election pending)",
+    "link": "https://senate.la.gov/smembers?ID=14"
+   },
+   "15": {
+    "name": "Regina Ashford Barrow",
+    "link": "https://senate.la.gov/smembers?ID=15"
+   },
+   "16": {
+    "name": "Franklin J. Foil",
+    "link": "https://senate.la.gov/smembers?ID=16"
+   },
+   "17": {
+    "name": "Caleb Kleinpeter",
+    "link": "https://senate.la.gov/smembers?ID=17"
+   },
+   "18": {
+    "name": "Eddie J. Lambert",
+    "link": "https://senate.la.gov/smembers?ID=18"
+   },
+   "19": {
+    "name": "Gregory A. Miller",
+    "link": "https://senate.la.gov/smembers?ID=19"
+   },
+   "20": {
+    "name": "Michael \"Big Mike\" Fesi",
+    "link": "https://senate.la.gov/smembers?ID=20"
+   },
+   "21": {
+    "name": "Robert Allain III",
+    "link": "https://senate.la.gov/smembers?ID=21"
+   },
+   "22": {
+    "name": "Blake Miguez",
+    "link": "https://senate.la.gov/smembers?ID=22"
+   },
+   "23": {
+    "name": "Brach Jerad Myers",
+    "link": "https://senate.la.gov/smembers?ID=23"
+   },
+   "24": {
+    "name": "Gerald Boudreaux",
+    "link": "https://senate.la.gov/smembers?ID=24"
+   },
+   "25": {
+    "name": "Mark Abraham",
+    "link": "https://senate.la.gov/smembers?ID=25"
+   },
+   "26": {
+    "name": "Bob Hensgens",
+    "link": "https://senate.la.gov/smembers?ID=26"
+   },
+   "27": {
+    "name": "Jeremy Stine",
+    "link": "https://senate.la.gov/smembers?ID=27"
+   },
+   "28": {
+    "name": "Heather Cloud",
+    "link": "https://senate.la.gov/smembers?ID=28"
+   },
+   "29": {
+    "name": "Jay Luneau",
+    "link": "https://senate.la.gov/smembers?ID=29"
+   },
+   "30": {
+    "name": "Mike Reese",
+    "link": "https://senate.la.gov/smembers?ID=30"
+   },
+   "31": {
+    "name": "Alan Seabaugh",
+    "link": "https://senate.la.gov/smembers?ID=31"
+   },
+   "32": {
+    "name": "Glen Womack",
+    "link": "https://senate.la.gov/smembers?ID=32"
+   }
+  },
+  "metro": {}
+};
+S.legis=JSON.parse(JSON.stringify(LEGISLATORS));
+
 const CITY_LINKS = {'St. George':'https://stgeorgela.gov/'};
 
 /* ===== Geometry ===== */
@@ -422,7 +645,7 @@ async function addExtraSchools(){
 async function fetchText(url){ const r=await fetch(url,{cache:'no-cache'}); if(!r.ok) throw new Error(`${r.status} ${r.statusText}`); return r.text(); }
 async function loadSource(key, liveOnly){
   const s=SOURCES[key];
-  const tries = liveOnly ? [['live',s.live]] : [['repo copy','data/'+s.file],['live',s.live]];
+  const tries = (liveOnly ? [['live',s.live]] : [['repo copy','data/'+s.file],['live',s.live]]).filter(t=>t[1]);
   let err;
   for(const [kind,url] of tries){
     try{
@@ -454,7 +677,7 @@ function officialLink(key,d){
   if(key==='city') return CITY_LINKS[d] || '';
   return '';
 }
-/* Who represents an area. House/Senate from legislators.csv; Metro Council from the GIS layer, else legislators.csv. */
+/* Who represents an area. House/Senate from the built-in LEGISLATORS list; Metro Council from the GIS layer, else data/legislators.csv. */
 function legName(key,d){
   const a=AREAS[key];
   if(key==='city') return d==='St. George' ? 'City of St. George (incorporated 2024)' : `City of ${d}`;
@@ -468,7 +691,11 @@ async function loadAll(liveOnly=false){
   status('Loading map data…');
   const keys=Object.keys(SOURCES);
   const res=await Promise.allSettled(keys.map(k=>loadSource(k,liveOnly)));
-  keys.forEach((k,i)=>{ if(res[i].status==='fulfilled'){ if(k==='legislators') S.legis=parseLegislators(res[i].value); else S.data[k]=res[i].value; } });
+  keys.forEach((k,i)=>{ if(res[i].status==='fulfilled'){
+    if(k==='legislators'){ // built-in names win; the CSV only fills seats the built-in list doesn't have
+      const extra=parseLegislators(res[i].value); S.legis=JSON.parse(JSON.stringify(LEGISLATORS));
+      Object.keys(extra).forEach(c=>Object.keys(extra[c]).forEach(d=>{ if(!S.legis[c]) S.legis[c]={}; if(!S.legis[c][d]) S.legis[c][d]=extra[c][d]; }));
+    } else S.data[k]=res[i].value; } });
   S.schoolsUnplaced=[];
   status('Locating schools missing from the city list…');
   await addExtraSchools();
@@ -477,7 +704,7 @@ async function loadAll(liveOnly=false){
   fillPickers();
   renderSources();
   if(S.fellows.length) assignFellows();
-  const failed=keys.filter((k,i)=>res[i].status!=='fulfilled');
+  const failed=keys.filter((k,i)=>res[i].status!=='fulfilled' && !SOURCES[k].optional);
   status(failed.length ? `Could not load: ${failed.map(k=>SOURCES[k].label).join('; ')}. See Data sources.` : '');
   if(failed.length) setTimeout(()=>status(''),9000);
 }
@@ -1024,7 +1251,7 @@ function renderSources(){
   $('sourceList').innerHTML = Object.entries(SOURCES).map(([k,s])=>{
     const st=S.src[k]||{};
     const when = st.at ? st.at.toLocaleString() : '';
-    const how = st.kind==='failed' ? `<span style="color:var(--warn)">not loaded (${esc(st.error)})</span>` : `${esc(st.kind||'')} ${when?'· '+esc(when):''}`;
+    const how = st.kind==='failed' ? (s.optional ? 'not used (built-in names are in use)' : `<span style="color:var(--warn)">not loaded (${esc(st.error)})</span>`) : `${esc(st.kind||'')} ${when?'· '+esc(when):''}`;
     return `<p style="margin:0 0 6px"><b>${esc(s.label)}</b><br>${how}</p>`;
   }).join('');
   $('sourceList').insertAdjacentHTML('beforeend', `<p style="margin:8px 0 4px"><b>Schools not on the map</b></p>`+
