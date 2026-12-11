@@ -112,8 +112,27 @@ main{position:relative;min-height:0}
   aside{border-right:0}
   .scroll{overflow:visible}
 }
+.sum-head h2{font-family:var(--cond);font-size:26px;margin:0;color:var(--navy)}
+.sum-head p{margin:2px 0 10px;color:var(--muted);font-size:13px}
+.bar{display:inline-block;height:9px;border-radius:2px;background:var(--teal);vertical-align:middle;margin-left:6px}
+tr.total td{font-weight:600;border-top:2px solid var(--line);background:var(--wash)}
+.sum-map{margin:6px 0 14px}
+.sum-map svg{width:100%;height:auto;display:block}
+.sum-map .lbl{font-family:var(--cond);font-weight:700;text-anchor:middle;paint-order:stroke;stroke-linejoin:round}
+.legend{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:4px}
+.legend i{display:inline-block;width:22px;height:11px;border-radius:2px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+tr.muted td{color:var(--muted)}
 @media print{
-  main,form.search,.pickers,.hint,details,.acts,.stripes{display:none!important}
+  main,form.search,.pickers,.hint,details,.acts,.stripes,.noprint{display:none!important}
+  body.print-summary header{display:none}
+  body.print-summary table{font-size:11px;line-height:1.3}
+  body.print-summary th,body.print-summary td{padding:3px 6px}
+  body.print-summary .note{font-size:10.5px;margin:5px 0}
+  body.print-summary .bar{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body.print-summary .sum-map{height:6.4in;display:flex;flex-direction:column;align-items:center}
+  body.print-summary .sum-map svg{height:6in;width:auto;max-width:100%}
+  body.print-summary .sum-map svg *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body.print-summary .sum-table{break-before:page;page-break-before:always}
   .app{display:block}
   .scroll{overflow:visible}
 }
@@ -569,6 +588,7 @@ function fillPickers(){
     const sel=$('pick_'+k); sel.length=1;
     const ids=[...new Set((S.data[k]?S.data[k].features:[]).map(f=>f._num).filter(Boolean))];
     ids.sort((a,b)=> AREAS[k].numeric ? a-b : (a==='St. George'?-1:b==='St. George'?1:String(a).localeCompare(String(b))));
+    if(ids.length){ const o=document.createElement('option'); o.value='__all'; o.textContent= k==='city' ? 'All cities (printable summary)' : 'All districts (printable summary)'; sel.appendChild(o); }
     ids.forEach(n=>{ const o=document.createElement('option'); o.value=n;
       o.textContent = k==='city' ? n : `${n} — ${legName(k,n)}`; sel.appendChild(o); });
     if(!ids.length){ const o=document.createElement('option'); o.disabled=true; o.textContent='Not loaded'; sel.appendChild(o); }
@@ -576,8 +596,8 @@ function fillPickers(){
 }
 function areaId(k,v){ return AREAS[k].numeric ? +v : v; }
 function clearPickers(){ AREA_KEYS.forEach(k=>$('pick_'+k).value=''); }
-AREA_KEYS.forEach(k=>$('pick_'+k).addEventListener('change',e=>{ if(e.target.value) districtReport(k, areaId(k,e.target.value)); }));
-function rerender(){ if(S.current) districtReport(S.current.key, S.current.id, true); }
+AREA_KEYS.forEach(k=>$('pick_'+k).addEventListener('change',e=>{ const v=e.target.value; if(!v) return; if(v==='__all') summaryReport(k); else districtReport(k, areaId(k,v)); }));
+function rerender(){ if(!S.current) return; if(S.current.id==='__all') summaryReport(S.current.key); else districtReport(S.current.key, S.current.id, true); }
 
 /* ===== Search ===== */
 $('searchForm').addEventListener('submit', async e=>{
@@ -721,6 +741,136 @@ function districtReport(areaKey,num,keepView){
     <p><button type="button" class="quiet" onclick="window.print()">Print this report</button></p>`;
   wireTables();
   if(!keepView) $('panel').scrollIntoView({block:'start', behavior:'smooth'});
+}
+
+/* ===== Printable summary: every district (or city) on one page ===== */
+function pct(n,d){ return d ? Math.round(n/d*1000)/10 : 0; }
+/* ===== Shaded summary map (districts clipped to the parish, labeled with %) ===== */
+const RAMP=['#DCE7F7','#A9C4EC','#6F9BDC','#3B6CC0','#1F3F86'];
+function mapSVG(areaKey, rows, total, labelFor){
+  const P=S.data.precincts, fc=S.data[areaKey];
+  if(!P || !P.features.length || !fc) return '<p class="note">Map unavailable: voting precinct boundaries did not load.</p>';
+  let w=Infinity,so=Infinity,e=-Infinity,n=-Infinity;
+  P.features.forEach(f=>{ const b=f._bbox; if(b[0]<w)w=b[0]; if(b[1]<so)so=b[1]; if(b[2]>e)e=b[2]; if(b[3]>n)n=b[3]; });
+  const k=Math.cos((so+n)/2*Math.PI/180), W=1000, sc=W/((e-w)*k), H=Math.round((n-so)*sc);
+  const X=lon=>((lon-w)*k*sc).toFixed(1), Y=lat=>((n-lat)*sc).toFixed(1);
+  const path=g=>polysOf(g).map(poly=>poly.map(r=>'M'+r.map(c=>X(c[0])+' '+Y(c[1])).join('L')+'Z').join('')).join('');
+  const parish=P.features.map(f=>path(f.geometry)).join('');
+  // Where to put each label: the middle of the part of the district inside the parish
+  const G=70, pts={};
+  for(let i=0;i<G;i++) for(let j=0;j<G;j++){
+    const x=w+(e-w)*(i+.5)/G, y=so+(n-so)*(j+.5)/G;
+    if(!findIn(P,x,y)) continue;
+    const d=findIn(fc,x,y); if(!d||!d._num) continue;
+    (pts[d._num]=pts[d._num]||[]).push([x,y]);
+  }
+  const byId=Object.fromEntries(rows.map(r=>[String(r.id),r]));
+  const maxPct=Math.max(0.0001,...rows.map(r=>total?r.n/total:0));
+  const color=r=>{ if(!total) return '#D5DAE3'; const v=r.n/total/maxPct; return RAMP[Math.min(4,Math.floor(v*4.999))]; };
+  const fills=fc.features.filter(f=>f._num && byId[String(f._num)]).map(f=>`<path d="${path(f.geometry)}" fill="${color(byId[String(f._num)])}" stroke="#fff" stroke-width="2.5"/>`).join('');
+  const fs=Math.round(Math.max(W,H)/24);
+  const labels=Object.entries(pts).map(([id,arr])=>{
+    const r=byId[id]; if(!r) return '';
+    const mx=arr.reduce((a,p)=>a+p[0],0)/arr.length, my=arr.reduce((a,p)=>a+p[1],0)/arr.length;
+    let best=arr[0],bd=Infinity; arr.forEach(p=>{ const d=(p[0]-mx)**2+(p[1]-my)**2; if(d<bd){bd=d;best=p;} });
+    const dark=total && RAMP.indexOf(color(r))>=3, fg=dark?'#fff':'#14213D', halo=dark?'rgba(20,33,61,.55)':'rgba(255,255,255,.9)';
+    const small=arr.length<40, f1=small?Math.round(fs*.7):fs;
+    const line2= total ? `<tspan x="${X(best[0])}" dy="${Math.round(f1*1.05)}">${pct(r.n,total)}%</tspan>` : '';
+    return `<text class="lbl" x="${X(best[0])}" y="${Y(best[1])}" font-size="${f1}" fill="${fg}" stroke="${halo}" stroke-width="${dark?2:4}">${esc(labelFor(r.id))}${line2}</text>`;
+  }).join('');
+  const steps=total ? RAMP.map((c,i)=>`<i style="background:${c}"></i>${i===0?'Fewer':i===4?'More Fellows':''}`).join('') : '';
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Map of ${esc(AREAS[areaKey].label)} districts">
+    <defs><clipPath id="parishClip"><path d="${parish}"/></clipPath></defs>
+    <path d="${parish}" fill="#EEF1F5" stroke="none"/>
+    <g clip-path="url(#parishClip)">${fills}</g>
+    <path d="${parish}" fill="none" stroke="#9AA3B5" stroke-width="0" />
+    ${labels}
+  </svg>${total?`<div class="legend">${steps}<span style="margin-left:8px">Percent of all Fellows on the roster</span></div>`:''}`;
+}
+
+function summaryReport(areaKey){
+  const meta=AREAS[areaKey], isCity=areaKey==='city', fc=S.data[areaKey];
+  if(!fc || !fc.features.length){ $('panel').innerHTML=`<p class="warn">${meta.label} boundaries are not loaded. See Data sources.</p>`; return; }
+  S.current={key:areaKey,id:'__all'};
+  highlight(null); clearPickers(); $('pick_'+areaKey).value='__all';
+  const has=S.fellows.length>0, total=S.fellows.length;
+  const ids=[...new Set(fc.features.map(f=>f._num).filter(Boolean))]
+    .sort((a,b)=> meta.numeric ? a-b : (a==='St. George'?-1:b==='St. George'?1:String(a).localeCompare(String(b))));
+  const schoolsIn=id=>(S.data.schools?S.data.schools.features:[]).filter(f=>f['_'+areaKey]===id);
+  const zipEst=id=>{ let e=0; groupCount(S.fellows.filter(f=>f.zipOnly),f=>f.zip5).forEach(([z,n])=>{ e+=n*(((S.zipShares[z]||{})[areaKey]||{})[id]||0); }); return e; };
+  const rows=ids.map(id=>{
+    const living=S.fellows.filter(f=>f[areaKey]===id);
+    const attending=S.fellows.filter(f=>f.schoolId && f.schoolId['_'+areaKey]===id).length;
+    const top=groupCount(living.filter(f=>f.school),f=>f.school).slice(0,3).map(([s,n])=>`${s} (${cnt(n)})`).join('; ');
+    return {id, who: isCity?'':legName(areaKey,id), n:living.length, attending, schools:schoolsIn(id).length, est:zipEst(id), top};
+  });
+  // Rows that make the percentages add up to the whole roster
+  const placed=rows.reduce((a,r)=>a+r.n,0);
+  const inEBR=S.fellows.filter(f=>f.lat!=null && (f.house||f.senate||f.metro)).length;
+  const extra=[];
+  if(has){
+    if(isCity){ const uninc=S.fellows.filter(f=>f.lat!=null && (f.house||f.senate||f.metro) && !f.city).length; extra.push(['Unincorporated East Baton Rouge', uninc]); }
+    const outside=S.fellows.filter(f=>f.lat!=null).length - inEBR;
+    if(outside) extra.push(['Lives outside East Baton Rouge Parish', outside]);
+    const notMapped=S.fellows.filter(f=>f.lat==null).length;
+    if(notMapped) extra.push(['Not placed on the map (ZIP only or no address)', notMapped]);
+  }
+  const maxN=Math.max(1,...rows.map(r=>r.n));
+  const nameCol = isCity ? 'City' : 'District';
+  const showWho = !isCity && rows.some(r=>r.who && !/not (loaded|listed)/i.test(r.who));
+  const file = isCity ? 'Cities_summary' : `${meta.short}_all_districts_summary`;
+
+  // Table data (also used for CSV / Copy for Sheets)
+  const cols=[{h:nameCol}]; if(showWho) cols.push({h:areaKey==='metro'?'Council member':'Legislator'});
+  if(has) cols.push({h:'Fellows living here',n:1},{h:'% of all Fellows'});
+  cols.push({h:'Schools (grades 8–12)',n:1});
+  if(has) cols.push({h:'Fellows attending school here',n:1},{h:'ZIP-only estimate',n:1},{h:'Top schools of Fellows living here'});
+  const mk=(label,who,n,schools,attending,est,top)=>{ const r=[label]; if(showWho) r.push(who); if(has) r.push(n, pct(n,total)+'%'); r.push(schools); if(has) r.push(attending, est, top); return r; };
+  const dataRows=rows.map(r=>mk(isCity?r.id:`${meta.prefix?'':''}${r.id}`, r.who, r.n, r.schools, r.attending, Math.round(r.est), r.top));
+  S.tables=[{title:`${meta.label}: all ${isCity?'cities':'districts'}`, file, cols, rows:[
+    ...dataRows,
+    ...extra.map(([l,n])=>mk(l,'',n,'','','','')),
+    ...(has?[mk('Total','',total,rows.reduce((a,r)=>a+r.schools,0),'','','')]:[])
+  ]}];
+
+  // Screen/print table with bars
+  const td=(v,c)=>`<td${c?` class="${c}"`:''}>${v}</td>`;
+  const tr=(r,cls,barN)=>`<tr${cls?` class="${cls}"`:''}>`+cols.map((c,j)=>{
+      let v=r[j]; if(c.n && v!=='' ) v=cnt(v);
+      if(c.h==='% of all Fellows' && barN!=null && v!=='') v=`${esc(v)}<span class="bar" style="width:${Math.round(barN/maxN*60)}px"></span>`; else v=esc(v);
+      return td(v, c.n?'n':'');
+    }).join('')+'</tr>';
+  const body=dataRows.map((r,i)=>tr(r,'',rows[i].n)).join('')+
+    extra.map(([l,n])=>tr(mk(l,'',n,'','','',''),'muted',null)).join('')+
+    (has?tr(mk('Total','',total,rows.reduce((a,r)=>a+r.schools,0),'','',''),'total',null):'');
+  const today=new Date().toLocaleDateString('en-US',{year:'numeric',month:'long',day:'numeric'});
+  $('panel').innerHTML=`
+    <div class="sum-head"><h2>Fellows by ${isCity?'city':meta.title}</h2>
+      <p>East Baton Rouge Parish · ${esc(today)}${S.roster&&S.roster.name?` · Roster: ${esc(S.roster.name)}`:''}</p></div>
+    ${has?'':'<p class="warn noprint">Load the Fellow roster (below) to add Fellow counts and percentages. The table shows schools only until then.</p>'}
+    <div class="sum-map">${mapSVG(areaKey, rows, has?total:0, id=> isCity ? id : (areaKey==='metro'?'D':meta.short+' ')+id)}</div>
+    <div class="sum-table">
+    <div class="tbl"><h3><span></span><span class="acts">
+      <button type="button" class="quiet" data-copy="0">Copy for Sheets</button>
+      <button type="button" class="quiet" data-csv="0">CSV</button></span></h3>
+      <div class="wrap"><table><thead><tr>${cols.map(c=>`<th${c.n?' class="n"':''}>${esc(c.h)}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table></div></div>
+    ${has?`<p class="note">“% of all Fellows” is out of all ${cnt(total)} Fellows on the roster, so the rows add up to 100%. Each Fellow is counted where their home sits on the map${isCity?', not by the city on their mailing address':''}.</p>
+    <p class="note">“ZIP-only estimate” is how many Fellows with only a ZIP code probably live in each ${isCity?'city':'district'}. Those Fellows are counted once, in the “Not placed on the map” row, not in the district counts or percentages.</p>
+    <p class="note">“Fellows attending school here” counts Fellows whose school building is inside the ${isCity?'city':'district'}, wherever they live.</p>`:''}
+    ${!isCity&&areaKey!=='metro'?'<p class="note">Legislative districts are the 2024 lines currently in use.</p>':''}
+    ${S.suppress?'<p class="note">Counts under 5 are shown as “&lt;5”.</p>':''}
+    </div>
+    <p class="noprint"><button type="button" id="sumPrint">Print</button></p>`;
+  wireTables();
+  $('sumPrint').onclick=printSummary;
+  $('panel').scrollIntoView({block:'start', behavior:'smooth'});
+}
+function printSummary(){
+  const st=document.createElement('style'); st.id='landscape'; st.textContent='@page{size:landscape;margin:0.5in}';
+  document.head.appendChild(st); document.body.classList.add('print-summary');
+  const done=()=>{ document.body.classList.remove('print-summary'); st.remove(); window.removeEventListener('afterprint',done); };
+  window.addEventListener('afterprint',done);
+  window.print();
 }
 
 /* ===== Roster ===== */
